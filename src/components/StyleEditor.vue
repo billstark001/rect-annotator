@@ -2,24 +2,24 @@
 <template>
   <div class="style-editor">
     <!-- 预设样式 -->
-    <div class="section-title">预设样式</div>
+    <div class="section-title">{{ t('styleEditor.presetStyle') }}</div>
     <div class="presets-grid">
       <button
         v-for="p in STYLE_PRESETS"
         :key="p.name"
         class="preset-btn"
-        :title="p.name"
+        :title="t('presets.' + p.name)"
         :style="getPresetBtnStyle(p.style)"
         @click="applyPreset(p.style)"
-      >{{ p.name }}</button>
+      >{{ t('presets.' + p.name) }}</button>
     </div>
 
     <template v-if="modelValue">
       <!-- 边框 -->
-      <div class="section-title" style="margin-top:16px">边框 Border</div>
+      <div class="section-title" style="margin-top:16px">{{ t('styleEditor.borderSection') }}</div>
 
       <div class="form-group">
-        <label>颜色</label>
+        <label>{{ t('styleEditor.borderCol') }}</label>
         <div class="row">
           <input type="color" :value="modelValue.borderColor"
             @input="emit('update:modelValue', { ...modelValue, borderColor: ($event.target as HTMLInputElement).value })" />
@@ -28,13 +28,13 @@
       </div>
 
       <div class="form-group">
-        <label>宽度 {{ modelValue.borderWidth }}px</label>
+        <label>{{ t('styleEditor.borderWidth', { width: modelValue.borderWidth }) }}</label>
         <input type="range" min="0" max="20" step="1" :value="modelValue.borderWidth"
           @input="patch('borderWidth', +($event.target as HTMLInputElement).value)" />
       </div>
 
       <div class="form-group">
-        <label>样式</label>
+        <label>{{ t('styleEditor.borderStyle') }}</label>
         <select :value="modelValue.borderStyle"
           @change="patch('borderStyle', ($event.target as HTMLSelectElement).value as BorderStyle)">
           <option v-for="s in BORDER_STYLES" :key="s" :value="s">{{ s }}</option>
@@ -42,7 +42,7 @@
       </div>
 
       <div class="form-group">
-        <label>圆角 border-radius</label>
+        <label>{{ t('styleEditor.borderRadius') }}</label>
         <div class="row" style="gap:6px">
           <input type="range" min="0" max="200" step="1"
             :value="parseFloat(modelValue.borderRadius) || 0"
@@ -54,10 +54,10 @@
       </div>
 
       <!-- 背景 -->
-      <div class="section-title">背景 Background</div>
+      <div class="section-title">{{ t('styleEditor.backgroundSection') }}</div>
 
       <div class="form-group">
-        <label>颜色</label>
+        <label>{{ t('styleEditor.bgCol') }}</label>
         <div class="row">
           <input type="color" :value="modelValue.backgroundColor"
             @input="patch('backgroundColor', ($event.target as HTMLInputElement).value)" />
@@ -66,16 +66,16 @@
       </div>
 
       <div class="form-group">
-        <label>不透明度 {{ Math.round(modelValue.backgroundOpacity * 100) }}%</label>
+        <label>{{ t('styleEditor.bgOpacity', { opacity: Math.round(modelValue.backgroundOpacity * 100) }) }}</label>
         <input type="range" min="0" max="1" step="0.01" :value="modelValue.backgroundOpacity"
           @input="patch('backgroundOpacity', +($event.target as HTMLInputElement).value)" />
       </div>
 
       <!-- 描边 -->
-      <div class="section-title">描边 Outline</div>
+      <div class="section-title">{{ t('styleEditor.outlineSection') }}</div>
 
       <div class="form-group">
-        <label>样式</label>
+        <label>{{ t('styleEditor.outlineStyle') }}</label>
         <select :value="modelValue.outlineStyle"
           @change="patch('outlineStyle', ($event.target as HTMLSelectElement).value as OutlineStyle)">
           <option v-for="s in OUTLINE_STYLES" :key="s" :value="s">{{ s }}</option>
@@ -84,7 +84,7 @@
 
       <template v-if="modelValue.outlineStyle !== 'none'">
         <div class="form-group">
-          <label>颜色</label>
+          <label>{{ t('styleEditor.outlineCol') }}</label>
           <div class="row">
             <input type="color" :value="modelValue.outlineColor"
               @input="patch('outlineColor', ($event.target as HTMLInputElement).value)" />
@@ -92,19 +92,19 @@
           </div>
         </div>
         <div class="form-group">
-          <label>宽度 {{ modelValue.outlineWidth }}px</label>
+          <label>{{ t('styleEditor.outlineWidth', { width: modelValue.outlineWidth }) }}</label>
           <input type="range" min="0" max="20" step="1" :value="modelValue.outlineWidth"
             @input="patch('outlineWidth', +($event.target as HTMLInputElement).value)" />
         </div>
         <div class="form-group">
-          <label>偏移 {{ modelValue.outlineOffset }}px</label>
+          <label>{{ t('styleEditor.outlineOffset', { offset: modelValue.outlineOffset }) }}</label>
           <input type="range" min="-20" max="20" step="1" :value="modelValue.outlineOffset"
             @input="patch('outlineOffset', +($event.target as HTMLInputElement).value)" />
         </div>
       </template>
     </template>
 
-    <div v-else class="no-selection">请先选中一个标注框</div>
+    <div v-else class="no-selection">{{ t('sidebar.noSelectionHint') }}</div>
   </div>
 </template>
 
@@ -112,6 +112,7 @@
 import type { BoxStyle, BorderStyle, OutlineStyle } from '../types/annotation'
 import { STYLE_PRESETS } from '../constants/stylePresets'
 import { hexToRgba } from '../utils/color'
+import { t } from '../composables/useI18n'
 
 const props = defineProps<{ modelValue: BoxStyle | null }>()
 const emit = defineEmits<{

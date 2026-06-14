@@ -8,42 +8,43 @@
           type="file" ref="fileInput" accept="image/*" style="display:none"
           @change="onFileChange"
         />
-        <button @click="fileInput?.click()">📷 上传图片</button>
+        <button @click="fileInput?.click()">{{ t('toolbar.uploadImage') }}</button>
 
         <div class="mode-toggle">
           <button
             :class="{ active: !drawMode }"
             @click="drawMode = false"
-            title="选择/移动/缩放"
-          >🖱️ 选择</button>
+            :title="t('toolbar.selectModeTooltip')"
+          >{{ t('toolbar.selectMode') }}</button>
           <button
             :class="{ active: drawMode }"
             @click="drawMode = true"
-            title="绘制新标注框"
-          >✏️ 绘制</button>
+            :title="t('toolbar.drawModeTooltip')"
+          >{{ t('toolbar.drawMode') }}</button>
         </div>
 
         <button
           :disabled="!selectedBox"
           class="danger"
           @click="selectedBox && removeBox(selectedBox.id)"
-        >🗑️ 删除框</button>
+        >{{ t('toolbar.deleteBox') }}</button>
       </div>
 
       <div class="toolbar-center">
         <input
           type="text"
           v-model="projectName"
-          placeholder="项目名称"
+          :placeholder="t('toolbar.projectNamePlaceholder')"
           style="width:160px"
         />
-        <span class="box-count">{{ boxes.length }} 个标注框</span>
+        <span class="box-count">{{ t('toolbar.boxCount', { count: boxes.length }) }}</span>
       </div>
 
       <div class="toolbar-right">
-        <button @click="showIDBDialog = true">💾 管理存档</button>
-        <button @click="doDownload">⬇️ 下载 JSON</button>
-        <button @click="doUpload">⬆️ 导入 JSON</button>
+        <button @click="toggleLocale">🌐 {{ locale === 'zh' ? 'English' : '中文' }}</button>
+        <button @click="showIDBDialog = true">{{ t('toolbar.manageArchive') }}</button>
+        <button @click="doDownload">{{ t('toolbar.downloadJson') }}</button>
+        <button @click="doUpload">{{ t('toolbar.importJson') }}</button>
       </div>
     </div>
 
@@ -68,12 +69,12 @@
       <div class="sidebar">
         <!-- 标注框列表 -->
         <div class="panel">
-          <div class="section-title">标注框列表</div>
+          <div class="section-title">{{ t('sidebar.boxListTitle') }}</div>
           <div class="box-list">
             <div
               v-if="boxes.length === 0"
               style="color:#8b949e;font-size:12px;padding:8px 0"
-            >暂无标注框，切换到绘制模式后拖拽添加</div>
+            >{{ t('sidebar.noBoxesEmptyHint') }}</div>
             <div
               v-for="box in boxes"
               :key="box.id"
@@ -87,15 +88,15 @@
               />
               <span class="box-item-label">{{ box.label }}</span>
               <span class="box-item-id">{{ box.id }}</span>
-              <button class="icon-btn" @click.stop="openEditDialog(box.id)" title="编辑">✏️</button>
-              <button class="icon-btn danger-txt" @click.stop="removeBox(box.id)" title="删除">✕</button>
+              <button class="icon-btn" @click.stop="openEditDialog(box.id)" :title="t('sidebar.editTooltip')">✏️</button>
+              <button class="icon-btn danger-txt" @click.stop="removeBox(box.id)" :title="t('sidebar.deleteTooltip')">✕</button>
             </div>
           </div>
         </div>
 
         <!-- 样式编辑器（选中框时） -->
         <div class="panel" style="flex:1;overflow-y:auto">
-          <div class="section-title">样式编辑器</div>
+          <div class="section-title">{{ t('sidebar.styleEditorTitle') }}</div>
           <StyleEditor
             :model-value="selectedBox?.style ?? null"
             @update:model-value="(s) => selectedBox && updateBoxStyle(selectedBox.id, s)"
@@ -104,34 +105,34 @@
 
         <!-- 全局 Slot 吸附配置 -->
         <div class="panel">
-          <div class="section-title">全局 Slot 吸附</div>
+          <div class="section-title">{{ t('sidebar.globalSlotTitle') }}</div>
           <div class="att-presets">
             <button
               v-for="p in ATTACHMENT_PRESETS"
               :key="p.name"
               style="font-size:11px;padding:3px 7px"
               @click="Object.assign(globalSlotAttachment, p.attachment)"
-            >{{ p.name }}</button>
+            >{{ t('presets.' + p.name) }}</button>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px">
             <div class="form-group">
-              <label>Slot 锚点</label>
+              <label>{{ t('sidebar.slotAnchor') }}</label>
               <select v-model="globalSlotAttachment.slotAnchor">
                 <option v-for="a in ANCHOR_POINTS" :key="a" :value="a">{{ a }}</option>
               </select>
             </div>
             <div class="form-group">
-              <label>Box 锚点</label>
+              <label>{{ t('sidebar.boxAnchor') }}</label>
               <select v-model="globalSlotAttachment.boxAnchor">
                 <option v-for="a in ANCHOR_POINTS" :key="a" :value="a">{{ a }}</option>
               </select>
             </div>
             <div class="form-group">
-              <label>PaddingX</label>
+              <label>{{ t('sidebar.paddingX') }}</label>
               <input type="number" v-model.number="globalSlotAttachment.paddingX" />
             </div>
             <div class="form-group">
-              <label>PaddingY</label>
+              <label>{{ t('sidebar.paddingY') }}</label>
               <input type="number" v-model.number="globalSlotAttachment.paddingY" />
             </div>
           </div>
@@ -161,7 +162,7 @@
       :visible="showIDBDialog"
       :current-data="toData()"
       @close="showIDBDialog = false"
-      @load="(data) => { fromData(data); showMsg('已加载：' + data.name) }"
+      @load="(data) => { fromData(data); showMsg(t('messages.loaded', { name: data.name })) }"
       @message="showMsg"
     />
   </div>
@@ -177,6 +178,7 @@ import AnnotationCanvas from './components/AnnotationCanvas.vue'
 import StyleEditor from './components/StyleEditor.vue'
 import EditDialog from './components/EditDialog.vue'
 import IDBManagerDialog from './components/IDBManagerDialog.vue'
+import { t, locale, toggleLocale } from './composables/useI18n'
 
 const ANCHOR_POINTS: AnchorPoint[] = [
   'top-left', 'top', 'top-right',
@@ -250,7 +252,7 @@ function onEditConfirm(
 }
 
 function doDownload() {
-  if (!imageDataUrl.value) return showMsg('请先上传图片')
+  if (!imageDataUrl.value) return showMsg(t('messages.pleaseUpload'))
   downloadJSON(toData())
 }
 
@@ -258,9 +260,9 @@ async function doUpload() {
   try {
     const data = await uploadJSON()
     fromData(data)
-    showMsg('已导入：' + data.name)
+    showMsg(t('messages.imported', { name: data.name }))
   } catch {
-    showMsg('导入失败')
+    showMsg(t('messages.importFailed'))
   }
 }
 </script>

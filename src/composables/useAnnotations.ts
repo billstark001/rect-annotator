@@ -4,13 +4,14 @@ import { v4 as uuidv4 } from 'uuid'
 import type { AnnotationBox, BoxStyle, SlotAttachment, AnnotationData } from '../types/annotation'
 import { DEFAULT_STYLE } from '../constants/stylePresets'
 import { DEFAULT_GLOBAL_ATTACHMENT } from '../constants/attachmentPresets'
+import { t } from './useI18n'
 
 export function useAnnotations() {
   const boxes = ref<AnnotationBox[]>([])
   const selectedId = ref<string | null>(null)
   const imageDataUrl = ref('')
   const imageNaturalSize = reactive({ width: 0, height: 0 })
-  const projectName = ref('未命名项目')
+  const projectName = ref(t('messages.untitledProject'))
   const globalSlotAttachment = reactive<SlotAttachment>({ ...DEFAULT_GLOBAL_ATTACHMENT })
   const slotAttachments = reactive<Record<string, SlotAttachment>>({})
 
@@ -70,7 +71,7 @@ export function useAnnotations() {
   }
 
   function fromData(data: AnnotationData) {
-    projectName.value = data.name ?? '未命名项目'
+    projectName.value = data.name ?? t('messages.untitledProject')
     imageDataUrl.value = data.imageDataUrl
     imageNaturalSize.width = data.imageNaturalWidth
     imageNaturalSize.height = data.imageNaturalHeight

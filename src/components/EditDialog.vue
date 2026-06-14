@@ -3,48 +3,48 @@
   <Teleport to="body">
     <div v-if="visible" class="dialog-backdrop" @click.self="$emit('close')">
       <div class="dialog" style="max-width:480px">
-        <h2>✏️ 编辑标注框</h2>
+        <h2>{{ t('editDialog.title') }}</h2>
 
         <!-- 基本信息 -->
-        <div class="section-title">基本信息</div>
+        <div class="section-title">{{ t('editDialog.basicInfo') }}</div>
         <div class="form-group row" style="gap:12px">
           <div style="flex:1">
-            <label>ID（只读）</label>
+            <label>{{ t('editDialog.idReadOnly') }}</label>
             <input type="text" :value="form.id" readonly style="opacity:.6" />
           </div>
           <div style="flex:2">
-            <label>标签</label>
+            <label>{{ t('editDialog.label') }}</label>
             <input type="text" v-model="form.label" />
           </div>
         </div>
 
         <!-- 位置与尺寸（自然像素） -->
-        <div class="section-title">位置与尺寸（自然像素）</div>
+        <div class="section-title">{{ t('editDialog.posSizeTitle') }}</div>
         <div class="form-group" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <div>
-            <label>X</label>
+            <label>{{ t('editDialog.x') }}</label>
             <input type="number" v-model.number="posX" />
           </div>
           <div>
-            <label>Y</label>
+            <label>{{ t('editDialog.y') }}</label>
             <input type="number" v-model.number="posY" />
           </div>
           <div>
-            <label>宽度 W</label>
+            <label>{{ t('editDialog.w') }}</label>
             <input type="number" :min="1" v-model.number="posW" />
           </div>
           <div>
-            <label>高度 H</label>
+            <label>{{ t('editDialog.h') }}</label>
             <input type="number" :min="1" v-model.number="posH" />
           </div>
         </div>
 
         <!-- Slot 吸附 -->
-        <div class="section-title">Slot 吸附配置</div>
+        <div class="section-title">{{ t('editDialog.slotAttTitle') }}</div>
         <div class="form-group">
           <label class="checkbox-row">
             <input type="checkbox" v-model="useOverride" />
-            覆盖全局吸附样式（当前：{{ useOverride ? '自定义' : '跟随全局' }}）
+            {{ t('editDialog.overrideGlobal') }}（{{ t('editDialog.currentStatus', { status: useOverride ? t('editDialog.statusCustom') : t('editDialog.statusGlobal') }) }}）
           </label>
         </div>
 
@@ -54,28 +54,28 @@
               v-for="p in ATTACHMENT_PRESETS"
               :key="p.name"
               @click="applyAttPreset(p)"
-            >{{ p.name }}</button>
+            >{{ t('presets.' + p.name) }}</button>
           </div>
 
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
             <div class="form-group">
-              <label>Slot 锚点（slot上的点）</label>
+              <label>{{ t('editDialog.slotAnchorLabel') }}</label>
               <select v-model="localAtt.slotAnchor">
                 <option v-for="a in ANCHOR_POINTS" :key="a" :value="a">{{ a }}</option>
               </select>
             </div>
             <div class="form-group">
-              <label>Box 锚点（对齐box上的点）</label>
+              <label>{{ t('editDialog.boxAnchorLabel') }}</label>
               <select v-model="localAtt.boxAnchor">
                 <option v-for="a in ANCHOR_POINTS" :key="a" :value="a">{{ a }}</option>
               </select>
             </div>
             <div class="form-group">
-              <label>水平偏移 paddingX (px)</label>
+              <label>{{ t('editDialog.paddingXLabel') }}</label>
               <input type="number" v-model.number="localAtt.paddingX" />
             </div>
             <div class="form-group">
-              <label>垂直偏移 paddingY (px)</label>
+              <label>{{ t('editDialog.paddingYLabel') }}</label>
               <input type="number" v-model.number="localAtt.paddingY" />
             </div>
           </div>
@@ -85,15 +85,15 @@
             <span class="att-preview-box">Box</span>
             <span class="att-arrow">→</span>
             <span class="att-preview-slot">
-              [{{ localAtt.slotAnchor }}] 对齐 box [{{ localAtt.boxAnchor }}]
+              {{ t('editDialog.previewAlign', { slot: localAtt.slotAnchor, box: localAtt.boxAnchor }) }}
               + ({{ localAtt.paddingX }}, {{ localAtt.paddingY }})
             </span>
           </div>
         </template>
 
         <div class="dialog-footer">
-          <button @click="$emit('close')">取消</button>
-          <button class="primary" @click="confirm">确定</button>
+          <button @click="$emit('close')">{{ t('editDialog.cancel') }}</button>
+          <button class="primary" @click="confirm">{{ t('editDialog.confirm') }}</button>
         </div>
       </div>
     </div>
@@ -104,6 +104,7 @@
 import { ref, reactive, watch, computed } from 'vue'
 import type { AnnotationBox, SlotAttachment, AnchorPoint } from '../types/annotation'
 import { ATTACHMENT_PRESETS, type AttachmentPreset } from '../constants/attachmentPresets'
+import { t } from '../composables/useI18n'
 
 const ANCHOR_POINTS: AnchorPoint[] = [
   'top-left', 'top', 'top-right',

@@ -3,30 +3,30 @@
   <Teleport to="body">
     <div v-if="visible" class="dialog-backdrop" @click.self="$emit('close')">
       <div class="dialog" style="min-width:400px">
-        <h2>💾 IDB 项目管理</h2>
+        <h2>{{ t('idbDialog.title') }}</h2>
 
-        <div class="section-title">保存当前项目</div>
+        <div class="section-title">{{ t('idbDialog.saveCurrent') }}</div>
         <div class="form-group row" style="gap:8px">
-          <input type="text" v-model="saveName" placeholder="项目名称" style="flex:1" />
-          <button class="primary" @click="doSave" :disabled="!saveName.trim()">保存</button>
+          <input type="text" v-model="saveName" :placeholder="t('idbDialog.projectName')" style="flex:1" />
+          <button class="primary" @click="doSave" :disabled="!saveName.trim()">{{ t('idbDialog.save') }}</button>
         </div>
 
-        <div class="section-title" style="margin-top:16px">已保存项目</div>
+        <div class="section-title" style="margin-top:16px">{{ t('idbDialog.savedProjects') }}</div>
         <div v-if="keys.length === 0" style="color:#8b949e;font-size:13px;padding:8px 0">
-          暂无已保存项目
+          {{ t('idbDialog.noSavedProjects') }}
         </div>
         <div v-else class="key-list">
           <div v-for="k in keys" :key="k" class="key-item">
             <span>{{ k }}</span>
             <div class="key-actions">
-              <button @click="doLoad(k)">加载</button>
-              <button class="danger" @click="doDelete(k)">删除</button>
+              <button @click="doLoad(k)">{{ t('idbDialog.load') }}</button>
+              <button class="danger" @click="doDelete(k)">{{ t('idbDialog.delete') }}</button>
             </div>
           </div>
         </div>
 
         <div class="dialog-footer">
-          <button @click="$emit('close')">关闭</button>
+          <button @click="$emit('close')">{{ t('idbDialog.close') }}</button>
         </div>
       </div>
     </div>
@@ -37,6 +37,7 @@
 import { ref, watch } from 'vue'
 import type { AnnotationData } from '../types/annotation'
 import { idbSave, idbLoad, idbListKeys, idbDelete } from '../composables/useIDB'
+import { t } from '../composables/useI18n'
 
 const props = defineProps<{
   visible: boolean
@@ -64,7 +65,7 @@ async function doSave() {
   const data = { ...props.currentData, name: saveName.value.trim() }
   await idbSave(data)
   keys.value = await idbListKeys()
-  emit('message', `已保存：${saveName.value}`)
+  emit('message', t('messages.saved', { name: saveName.value }))
 }
 
 async function doLoad(key: string) {

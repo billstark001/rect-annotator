@@ -4,7 +4,7 @@
     <!-- 空状态 -->
     <div v-if="!imageDataUrl" class="empty-state" @click="$emit('request-upload')">
       <div class="empty-icon">🖼️</div>
-      <p>点击此处或拖拽图片上传</p>
+      <p>{{ t('canvas.uploadPrompt') }}</p>
     </div>
 
     <!-- 图片 + 标注区域 -->
@@ -56,8 +56,8 @@
       :style="{ left: contextMenu.x + 'px', top: contextMenu.y + 'px' }"
       @mouseleave="contextMenu.visible = false"
     >
-      <div class="ctx-item" @click="onCtxEdit">✏️ 编辑</div>
-      <div class="ctx-item danger" @click="onCtxDelete">🗑️ 删除</div>
+      <div class="ctx-item" @click="onCtxEdit">{{ t('canvas.editContextMenu') }}</div>
+      <div class="ctx-item danger" @click="onCtxDelete">{{ t('canvas.deleteContextMenu') }}</div>
     </div>
   </div>
 </template>
@@ -66,6 +66,7 @@
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import type { AnnotationBox } from '../types/annotation'
 import { boxStyleToCSS } from '../utils/color'
+import { t } from '../composables/useI18n'
 
 type ResizeKey = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
 
