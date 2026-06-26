@@ -32,11 +32,28 @@
 
         <!-- 单项目导出 -->
         <div class="subsection-title">{{ t('idbDialog.singleProject') }}</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button @click="doExportProjectJson" :disabled="!hasCurrentData">{{ t('idbDialog.exportProjectJson') }}</button>
-          <button @click="doExportProjectMsgPack" :disabled="!hasCurrentData">{{ t('idbDialog.exportProjectMsgPack') }}</button>
-          <button @click="doImportProjectJson">{{ t('idbDialog.importProjectJson') }}</button>
-          <button @click="doImportProjectMsgPack">{{ t('idbDialog.importProjectMsgPack') }}</button>
+        <div class="format-actions">
+          <div class="format-card">
+            <div>
+              <strong>{{ t('idbDialog.exportProject') }}</strong>
+              <p>{{ t('idbDialog.jsonHint') }}</p>
+            </div>
+            <button @click="doExportProjectJson" :disabled="!hasCurrentData">{{ t('idbDialog.exportProjectJson') }}</button>
+          </div>
+          <div class="format-card">
+            <div>
+              <strong>{{ t('idbDialog.exportProject') }}</strong>
+              <p>{{ t('idbDialog.msgpackHint') }}</p>
+            </div>
+            <button @click="doExportProjectMsgPack" :disabled="!hasCurrentData">{{ t('idbDialog.exportProjectMsgPack') }}</button>
+          </div>
+          <div class="format-card format-card--wide">
+            <div>
+              <strong>{{ t('idbDialog.importProjectAuto') }}</strong>
+              <p>{{ t('idbDialog.importProjectAutoHint') }}</p>
+            </div>
+            <button class="primary" @click="doImportProject">{{ t('idbDialog.importProjectAuto') }}</button>
+          </div>
         </div>
 
         <!-- 整库导出/导入 -->
@@ -61,8 +78,8 @@ import type { AnnotationData } from '../types/annotation'
 import type { ProjectSource } from '../composables/useAnnotations'
 import {
   idbSave, idbLoad, idbListKeys, idbDelete,
-  downloadJSON, downloadMsgPack, uploadJSON, uploadMsgPack,
-  downloadAllDBJson, downloadAllDBMsgPack, uploadAllDB, importAllDB,
+  downloadProject, uploadProject,
+  downloadAllDB, uploadAllDB, importAllDB,
 } from '../composables/useIDB'
 import { t } from '../composables/useI18n'
 
@@ -115,29 +132,19 @@ async function doDelete(key: string) {
 // ── 单项目导出/导入 ──
 function doExportProjectJson() {
   if (!props.currentData) return
-  downloadJSON(props.currentData)
+  downloadProject(props.currentData, 'json')
   emit('message', t('messages.exported', { name: props.currentData.name || 'project' }))
 }
 
 function doExportProjectMsgPack() {
   if (!props.currentData) return
-  downloadMsgPack(props.currentData)
+  downloadProject(props.currentData, 'msgpack')
   emit('message', t('messages.exported', { name: props.currentData.name || 'project' }))
 }
 
-async function doImportProjectJson() {
+async function doImportProject() {
   try {
-    const data = await uploadJSON()
-    emit('load', data)
-    emit('close')
-  } catch {
-    emit('message', t('messages.importFailed'))
-  }
-}
-
-async function doImportProjectMsgPack() {
-  try {
-    const data = await uploadMsgPack()
+    const data = await uploadProject()
     emit('load', data)
     emit('close')
   } catch {
@@ -148,7 +155,7 @@ async function doImportProjectMsgPack() {
 // ── 整库导出/导入 ──
 async function doExportAllJson() {
   try {
-    await downloadAllDBJson()
+    await downloadAllDB('json')
     emit('message', t('messages.dbExported'))
   } catch {
     emit('message', t('messages.exportFailed'))
@@ -157,7 +164,7 @@ async function doExportAllJson() {
 
 async function doExportAllMsgPack() {
   try {
-    await downloadAllDBMsgPack()
+    await downloadAllDB('msgpack')
     emit('message', t('messages.dbExported'))
   } catch {
     emit('message', t('messages.exportFailed'))
@@ -192,5 +199,41 @@ async function doImportAll() {
   color: var(--text-muted);
   margin-bottom: 8px;
   font-weight: 600;
+}
+.format-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.format-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: var(--box-item-bg);
+}
+.format-card--wide {
+  grid-column: 1 / -1;
+}
+.format-card strong {
+  display: block;
+  font-size: 13px;
+  color: var(--text-color);
+  margin-bottom: 3px;
+}
+.format-card p {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+@media (max-width: 560px) {
+  .format-actions {
+    grid-template-columns: 1fr;
+  }
+  .format-card--wide {
+    grid-column: auto;
+  }
 }
 </style>

@@ -50,11 +50,14 @@
       </div>
 
       <div class="toolbar-right">
-        <button @click="toggleTheme" :title="t('toolbar.themeTooltip')">{{ theme === 'dark' ? '☀️' : '🌙' }}</button>
-        <button @click="toggleLocale">🌐 {{ locale === 'zh' ? 'English' : '中文' }}</button>
+        <button @click="showSettingsDialog = true" :title="t('toolbar.settingsTooltip')">{{ t('toolbar.settings') }}</button>
         <button @click="showIDBDialog = true">{{ t('toolbar.manageArchive') }}</button>
-        <button @click="doDownload">{{ t('toolbar.downloadJson') }}</button>
-        <button @click="doUpload">{{ t('toolbar.importJson') }}</button>
+        <select v-model="exportFormat" class="format-select" :title="t('toolbar.exportFormatTooltip')">
+          <option value="json">{{ t('toolbar.formatJson') }}</option>
+          <option value="msgpack">{{ t('toolbar.formatMsgPack') }}</option>
+        </select>
+        <button @click="doDownload">{{ t('toolbar.exportProject') }}</button>
+        <button @click="doUpload">{{ t('toolbar.importProject') }}</button>
       </div>
     </div>
 
@@ -192,6 +195,12 @@
       @close="showPresetDialog = false"
     />
 
+    <!-- 设置 Dialog -->
+    <SettingsDialog
+      :visible="showSettingsDialog"
+      @close="showSettingsDialog = false"
+    />
+
     <!-- 未保存确认 Dialog -->
     <ConfirmDialog
       :visible="confirmDialog.visible"
@@ -208,7 +217,8 @@ import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'v
 import type { AnnotationBox, AnchorPoint } from './types/annotation'
 import { useAnnotations } from './composables/useAnnotations'
 import type { ProjectSource } from './composables/useAnnotations'
-import { downloadJSON, uploadJSON, idbSave, loadAllPresets } from './composables/useIDB'
+import { downloadProject, uploadProject, idbSave, loadAllPresets } from './composables/useIDB'
+import type { ExportFormat } from './composables/useIDB'
 import { ATTACHMENT_PRESETS } from './constants/attachmentPresets'
 import { STYLE_PRESETS } from './constants/stylePresets'
 import type { StylePreset } from './constants/stylePresets'
@@ -218,7 +228,9 @@ import EditDialog from './components/EditDialog.vue'
 import IDBManagerDialog from './components/IDBManagerDialog.vue'
 import StylePresetManagerDialog from './components/StylePresetManagerDialog.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
-import { t, locale, toggleLocale } from './composables/useI18n'
+import SettingsDialog from './components/SettingsDialog.vue'
+import { t } from './composables/useI18n'
+import { theme } from './composables/usePreferences'
 
 const ANCHOR_POINTS: AnchorPoint[] = [
   'top-left', 'top', 'top-right',
@@ -246,11 +258,11 @@ const editDialogVisible = ref(false)
 const editTargetId = ref<string | null>(null)
 const showIDBDialog = ref(false)
 const showPresetDialog = ref(false)
+const showSettingsDialog = ref(false)
 const toast = ref('')
 let toastTimer: ReturnType<typeof setTimeout>
 
-// 主题
-const theme = ref<'dark' | 'light'>((localStorage.getItem('rect-annotator-theme') as 'dark' | 'light') || 'dark')
+const exportFormat = ref<ExportFormat>('json')
 
 // 用户预设（从 IDB 加载）
 const userPresets = ref<StylePreset[]>([])
@@ -283,12 +295,6 @@ function showMsg(msg: string) {
   toast.value = msg
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => (toast.value = ''), 2500)
-}
-
-// ── 主题切换 ──
-function toggleTheme() {
-  theme.value = theme.value === 'dark' ? 'light' : 'dark'
-  localStorage.setItem('rect-annotator-theme', theme.value)
 }
 
 // ── 图片上传 ──
@@ -408,13 +414,14 @@ async function confirmDiscard(): Promise<boolean> {
 // ── 导入/导出 ──
 function doDownload() {
   if (!imageDataUrl.value) return showMsg(t('messages.pleaseUpload'))
-  downloadJSON(toData())
+  downloadProject(toData(), exportFormat.value)
+  showMsg(t('messages.exported', { name: projectName.value || t('messages.untitledProject') }))
 }
 
 async function doUpload() {
   if (!await confirmDiscard()) return
   try {
-    const data = await uploadJSON()
+    const data = await uploadProject()
     fromData(data)
     showMsg(t('messages.imported', { name: data.name }))
   } catch {
@@ -488,6 +495,10 @@ onBeforeUnmount(() => {
 }
 .toolbar-left, .toolbar-right { display: flex; align-items: center; gap: 8px; }
 .toolbar-center { display: flex; align-items: center; gap: 8px; }
+.format-select {
+  width: auto;
+  min-width: 96px;
+}
 .mode-toggle {
   display: flex;
   border: 1px solid var(--border-color);
@@ -569,7 +580,7 @@ onBeforeUnmount(() => {
   transition: background 0.15s;
 }
 .box-item:hover { background: var(--hover-bg); }
-.box-item--active { background: #1c2d41; border: 1px solid #1f6feb; }
+.box-item--active { background: var(--active-bg); border: 1px solid var(--active-border); }
 .box-color-dot {
   width: 10px; height: 10px;
   border-radius: 2px;

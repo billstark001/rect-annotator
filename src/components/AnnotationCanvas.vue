@@ -7,55 +7,64 @@
       <p>{{ t('canvas.uploadPrompt') }}</p>
     </div>
 
-    <!-- 图片 + 标注区域 -->
-    <div v-else class="canvas-scroll" ref="scrollRef" @mousedown.left="onScrollMouseDown">
-      <div class="image-container" ref="containerRef">
-        <img
-          ref="imgRef"
-          :src="imageDataUrl"
-          class="ann-img"
-          draggable="false"
-          :style="{ cursor: drawMode ? 'crosshair' : 'default' }"
-          @load="onImageLoad"
-          @mousedown.left.prevent="onContainerMouseDown"
-        />
-
-        <!-- 标注框 -->
-        <div
-          v-for="box in boxes"
-          :key="box.id"
-          class="ann-box"
-          :class="{ 'is-selected': box.id === selectedId }"
-          :style="{ ...getBoxRect(box), ...getBoxCSS(box) }"
-          @mousedown.left.stop.prevent="onBoxMouseDown($event, box.id)"
-          @contextmenu.prevent.stop="onBoxContextMenu($event, box.id)"
-        >
-          <!-- 选中时：8个缩放手柄 -->
-          <template v-if="box.id === selectedId">
-            <div
-              v-for="h in HANDLES"
-              :key="h.key"
-              class="resize-handle"
-              :style="{ ...h.pos, cursor: h.cursor }"
-              @mousedown.left.stop.prevent="onHandleMouseDown($event, box.id, h.key)"
-            />
-          </template>
-        </div>
-
-        <!-- 标签（Slot 吸附定位） -->
-        <div
-          v-for="box in boxes"
-          :key="'label-' + box.id"
-          class="ann-label-slot"
-          :style="getLabelSlotStyle(box)"
-        >
-          <span class="ann-label-inner" :style="getLabelCSS(box)">{{ box.label }}</span>
-        </div>
-
-        <!-- 绘制预览 -->
-        <div v-if="isDrawing" class="draw-preview" :style="drawPreviewStyle" />
+    <template v-else>
+      <div class="zoom-toolbar" @mousedown.stop>
+        <button type="button" @click="zoomOut" :title="t('canvas.zoomOut')">−</button>
+        <button type="button" @click="setZoom(1)" :title="t('canvas.zoomReset')">{{ zoomPercent }}</button>
+        <button type="button" @click="zoomIn" :title="t('canvas.zoomIn')">＋</button>
+        <button type="button" :class="{ active: fitMode === 'auto' }" @click="fitToView" :title="t('canvas.zoomAuto')">{{ t('canvas.zoomAuto') }}</button>
       </div>
-    </div>
+
+      <!-- 图片 + 标注区域 -->
+      <div class="canvas-scroll" ref="scrollRef" @mousedown.left="onScrollMouseDown">
+        <div class="image-container" ref="containerRef" :style="containerStyle">
+          <img
+            ref="imgRef"
+            :src="imageDataUrl"
+            class="ann-img"
+            draggable="false"
+            :style="{ ...imageStyle, cursor: drawMode ? 'crosshair' : 'default' }"
+            @load="onImageLoad"
+            @mousedown.left.prevent="onContainerMouseDown"
+          />
+
+          <!-- 标注框 -->
+          <div
+            v-for="box in boxes"
+            :key="box.id"
+            class="ann-box"
+            :class="{ 'is-selected': box.id === selectedId }"
+            :style="{ ...getBoxRect(box), ...getBoxCSS(box) }"
+            @mousedown.left.stop.prevent="onBoxMouseDown($event, box.id)"
+            @contextmenu.prevent.stop="onBoxContextMenu($event, box.id)"
+          >
+            <!-- 选中时：8个缩放手柄 -->
+            <template v-if="box.id === selectedId">
+              <div
+                v-for="h in HANDLES"
+                :key="h.key"
+                class="resize-handle"
+                :style="{ ...h.pos, cursor: h.cursor }"
+                @mousedown.left.stop.prevent="onHandleMouseDown($event, box.id, h.key)"
+              />
+            </template>
+          </div>
+
+          <!-- 标签（Slot 吸附定位） -->
+          <div
+            v-for="box in boxes"
+            :key="'label-' + box.id"
+            class="ann-label-slot"
+            :style="getLabelSlotStyle(box)"
+          >
+            <span class="ann-label-inner" :style="getLabelCSS(box)">{{ box.label }}</span>
+          </div>
+
+          <!-- 绘制预览 -->
+          <div v-if="isDrawing" class="draw-preview" :style="drawPreviewStyle" />
+        </div>
+      </div>
+    </template>
 
     <!-- 右键上下文菜单 -->
     <div
@@ -71,7 +80,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import type { AnnotationBox, SlotAttachment, AnchorPoint } from '../types/annotation'
 import { boxStyleToCSS } from '../utils/color'
 import { getSlotStyle, labelStyleToCSS, getBoxRectPx } from '../utils/annotationLayout'
@@ -123,6 +132,22 @@ const scrollRef = ref<HTMLDivElement>()
 const containerRef = ref<HTMLDivElement>()
 const imgRef = ref<HTMLImageElement>()
 const displaySize = ref({ w: 0, h: 0 })
+const naturalSize = ref({ w: 0, h: 0 })
+const zoom = ref(1)
+const fitMode = ref<'auto' | 'manual'>('auto')
+const ZOOM_MIN = 0.1
+const ZOOM_MAX = 4
+const CANVAS_PADDING = 24
+
+const zoomPercent = computed(() => `${Math.round(zoom.value * 100)}%`)
+const containerStyle = computed(() => ({
+  width: `${displaySize.value.w}px`,
+  height: `${displaySize.value.h}px`,
+}))
+const imageStyle = computed(() => ({
+  width: `${displaySize.value.w}px`,
+  height: `${displaySize.value.h}px`,
+}))
 
 // 交互状态
 type Mode = 'idle' | 'drawing' | 'moving' | 'resizing'
@@ -139,20 +164,70 @@ const resizeState = ref({ mx: 0, my: 0, bx: 0, by: 0, bw: 0, bh: 0, id: '', dir:
 const contextMenu = reactive({ visible: false, x: 0, y: 0, boxId: '' })
 
 function updateDisplaySize() {
-  if (imgRef.value) {
-    displaySize.value = { w: imgRef.value.offsetWidth, h: imgRef.value.offsetHeight }
+  const w = naturalSize.value.w
+  const h = naturalSize.value.h
+  if (!w || !h) return
+  displaySize.value = {
+    w: Math.max(1, Math.round(w * zoom.value)),
+    h: Math.max(1, Math.round(h * zoom.value)),
   }
 }
 
+function calcFitZoom() {
+  const w = naturalSize.value.w
+  const h = naturalSize.value.h
+  const scroll = scrollRef.value
+  if (!w || !h || !scroll) return 1
+  const availableW = Math.max(1, scroll.clientWidth - CANVAS_PADDING * 2)
+  const availableH = Math.max(1, scroll.clientHeight - CANVAS_PADDING * 2)
+  return clampZoom(Math.min(availableW / w, availableH / h, 1))
+}
+
+function applyAutoZoom() {
+  zoom.value = calcFitZoom()
+  updateDisplaySize()
+}
+
+function setZoom(nextZoom: number) {
+  fitMode.value = 'manual'
+  zoom.value = clampZoom(nextZoom)
+  updateDisplaySize()
+}
+
+function zoomIn() {
+  setZoom(zoom.value * 1.2)
+}
+
+function zoomOut() {
+  setZoom(zoom.value / 1.2)
+}
+
+function fitToView() {
+  fitMode.value = 'auto'
+  applyAutoZoom()
+}
+
+function clampZoom(value: number) {
+  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, value))
+}
+
 function onImageLoad() {
+  if (imgRef.value) {
+    naturalSize.value = {
+      w: imgRef.value.naturalWidth || imgRef.value.offsetWidth || 1,
+      h: imgRef.value.naturalHeight || imgRef.value.offsetHeight || 1,
+    }
+  }
   afterImageReady()
 }
 
 function getImgRelPos(clientX: number, clientY: number) {
   const rect = imgRef.value!.getBoundingClientRect()
+  const w = displaySize.value.w || rect.width || 1
+  const h = displaySize.value.h || rect.height || 1
   return {
-    x: (clientX - rect.left) / displaySize.value.w,
-    y: (clientY - rect.top) / displaySize.value.h,
+    x: (clientX - rect.left) / w,
+    y: (clientY - rect.top) / h,
   }
 }
 
@@ -332,31 +407,47 @@ function unbindGlobal() {
 
 // 图片加载后：更新尺寸 + 重新 attach ResizeObserver
 function afterImageReady() {
-  updateDisplaySize()
+  if (fitMode.value === 'auto') applyAutoZoom()
+  else updateDisplaySize()
   nextTick(() => {
-    updateDisplaySize()
+    if (fitMode.value === 'auto') applyAutoZoom()
+    else updateDisplaySize()
     setupResizeObserver()
   })
 }
 
 let resizeObserver: ResizeObserver | null = null
+function onWindowResize() {
+  if (fitMode.value === 'auto') applyAutoZoom()
+  else updateDisplaySize()
+}
 
 function setupResizeObserver() {
   if (resizeObserver) resizeObserver.disconnect()
-  resizeObserver = new ResizeObserver(() => { updateDisplaySize() })
-  if (imgRef.value) resizeObserver.observe(imgRef.value)
-  if (containerRef.value) resizeObserver.observe(containerRef.value)
+  resizeObserver = new ResizeObserver(() => {
+    if (fitMode.value === 'auto') applyAutoZoom()
+    else updateDisplaySize()
+  })
+  if (scrollRef.value) resizeObserver.observe(scrollRef.value)
 }
 
 onMounted(() => {
-  window.addEventListener('resize', updateDisplaySize)
+  window.addEventListener('resize', onWindowResize)
   // 如果挂载时已有图片（例如从 IDB 加载），初始化尺寸 + observer
   if (imgRef.value) afterImageReady()
-  onBeforeUnmount(() => {
-    window.removeEventListener('resize', updateDisplaySize)
-    if (resizeObserver) resizeObserver.disconnect()
-  })
   outerRef.value?.focus()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', onWindowResize)
+  if (resizeObserver) resizeObserver.disconnect()
+  unbindGlobal()
+})
+
+watch(() => props.imageDataUrl, () => {
+  fitMode.value = 'auto'
+  naturalSize.value = { w: 0, h: 0 }
+  displaySize.value = { w: 0, h: 0 }
 })
 </script>
 
@@ -368,30 +459,45 @@ onMounted(() => {
   outline: none;
   background: var(--bg-color, #0d1117);
 }
+.zoom-toolbar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  background: color-mix(in srgb, var(--dialog-bg) 92%, transparent);
+  border: 1px solid var(--dialog-border);
+  border-radius: 8px;
+  box-shadow: 0 8px 20px var(--context-menu-shadow);
+}
+.zoom-toolbar button {
+  min-width: 34px;
+  height: 30px;
+  padding: 4px 8px;
+}
+.zoom-toolbar button.active {
+  background: var(--active-bg);
+  border-color: var(--active-border);
+}
 .canvas-scroll {
   width: 100%; height: 100%;
   overflow: auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   padding: 24px;
+  display: grid;
+  align-items: center;
+  justify-items: center;
 }
 .image-container {
   position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  max-width: 100%;
-  max-height: 100%;
+  display: block;
   line-height: 0;
   overflow: visible;
 }
 .ann-img {
   display: block;
-  max-width: 100%;
-  max-height: 100%;
-  width: auto;
-  height: auto;
   user-select: none;
 }
 .ann-box {
@@ -453,12 +559,12 @@ onMounted(() => {
 .empty-state p { font-size: 15px; }
 .context-menu {
   position: absolute;
-  background: #161b22;
-  border: 1px solid #30363d;
+  background: var(--context-menu-bg);
+  border: 1px solid var(--context-menu-border);
   border-radius: 8px;
   overflow: hidden;
   z-index: 100;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  box-shadow: 0 8px 24px var(--context-menu-shadow);
   min-width: 120px;
 }
 .ctx-item {
@@ -467,7 +573,7 @@ onMounted(() => {
   font-size: 13px;
   display: flex; align-items: center; gap: 8px;
 }
-.ctx-item:hover { background: #21262d; }
-.ctx-item.danger { color: #f85149; }
-.ctx-item.danger:hover { background: #3d1a18; }
+.ctx-item:hover { background: var(--hover-bg); }
+.ctx-item.danger { color: var(--danger); }
+.ctx-item.danger:hover { background: var(--context-menu-danger-bg); }
 </style>

@@ -21,6 +21,13 @@
   --danger-hover: #ff7b72;
   --dialog-bg: #161b22;
   --dialog-border: #30363d;
+  --backdrop-bg: rgba(0, 0, 0, 0.6);
+  --context-menu-bg: #161b22;
+  --context-menu-border: #30363d;
+  --context-menu-shadow: rgba(0, 0, 0, 0.5);
+  --context-menu-danger-bg: #3d1a18;
+  --active-bg: #1c2d41;
+  --active-border: #1f6feb;
   --scrollbar-thumb: #30363d;
   --scrollbar-track: #0d1117;
 }
@@ -45,6 +52,13 @@
   --danger-hover: #a40e26;
   --dialog-bg: #ffffff;
   --dialog-border: #d0d7de;
+  --backdrop-bg: rgba(31, 35, 40, 0.3);
+  --context-menu-bg: #ffffff;
+  --context-menu-border: #d0d7de;
+  --context-menu-shadow: rgba(31, 35, 40, 0.18);
+  --context-menu-danger-bg: #fff1f1;
+  --active-bg: #ddf4ff;
+  --active-border: #0969da;
   --scrollbar-thumb: #d0d7de;
   --scrollbar-track: #f6f8fa;
 }
@@ -200,14 +214,11 @@ input[type="checkbox"] {
 .dialog-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--backdrop-bg);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
-}
-[data-theme="light"] .dialog-backdrop {
-  background: rgba(0, 0, 0, 0.3);
 }
 .dialog {
   background: var(--dialog-bg);

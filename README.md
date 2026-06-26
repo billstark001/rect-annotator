@@ -12,19 +12,19 @@ The workbench outputs a clean JSON configuration containing all annotation speci
 
 ## ✨ Features
 
-- 🌐 **Internationalization**: Bilingual UI support for Chinese and English, saving preferences to `localStorage`.
-- 🖱️ **Interactive Canvas**: Visually draw, move, and scale bounding boxes with 8-way resize handles. Switch between **draw mode** and **select mode**.
+- 🌐 **Settings Dialog**: Bilingual UI support for Chinese and English plus dark/light theme preferences, all managed from a single settings entry and persisted to `localStorage`.
+- 🖱️ **Interactive Canvas**: Visually draw, move, scale, zoom in/out, reset to 100%, and auto-fit bounding boxes with 8-way resize handles. Switch between **draw mode** and **select mode**.
 - 🎨 **Box Style Editor**: Customize border color, width, border style (dashed, double, dotted, etc.), border radius, background opacity, and outlines for each bounding box.
 - 🏷️ **Label Style**: Independently configure label text color, font size, font weight, font family, background color/opacity, border radius, and padding.
 - 🧩 **Dynamic Slot Snapping**: Align slot elements to any of the 9 anchor points on a bounding box (e.g., top-right-out, center, bottom-center-out) with pixel-level padding. Supports both global presets and per-box overrides.
 - 🔄 **Undo / Redo (Command Pattern)**: Full command-based undo/redo stack. Supports keyboard shortcuts `Cmd/Ctrl+Z` (undo), `Cmd/Ctrl+Shift+Z` or `Cmd/Ctrl+Y` (redo). Drag/resize commits only on mouse release to avoid excessive history entries.
 - 💾 **Save & Dirty State**: Save projects directly to IndexedDB (overwrites if opened from archive, otherwise prompts for a new entry). Unsaved changes are indicated by a badge and protected by `beforeunload`.
 - 🗄️ **IndexedDB Archive Manager**: Browse, load, rename, and delete locally saved projects.
-- ⬇️ **JSON / MsgPack Import & Export**: Export the project as a JSON file, or import existing configurations to continue editing. Supports **MessagePack** binary format for compact storage.
+- ⬇️ **JSON / MsgPack Import & Export**: Export projects or the whole local archive as readable JSON or compact MsgPack. Import automatically detects `.json`, `.msgpack`, and `.mpk` files.
 - 🎨 **Style Presets**: Manage built-in and user-defined style presets. Register, edit, and remove custom presets via IDB. Built-in presets are read-only.
-- 🌗 **Theme Switch**: Toggle between dark and light themes. Preference is persisted in `localStorage`.
+- 🌗 **Complete Theme Coverage**: Dark/light theme variables are applied at the document level so dialogs, context menus, and other Teleport content follow the active theme.
 - ⬆️ **Image Replacement**: Upload a new image at any time; dirty-state check warns before discarding changes.
-- 📦 **Independent Component Bundling**: Separate library build outputs a lightweight, minified `AnnotationViewer` bundle (ESM and CommonJS) ready to be integrated into slide players.
+- 📦 **Independent Component Bundling**: Separate library build outputs a lightweight, minified `AnnotationViewer` bundle (ESM and CommonJS) ready to be integrated into slide players. The viewer shares editor geometry helpers and falls back to `box.label` when no matching named slot is provided.
 
 ---
 
@@ -85,6 +85,7 @@ src/
 │   ├── AnnotationViewer.vue        # Standalone viewer component (library build)
 │   ├── EditDialog.vue              # Box and label style editor dialog
 │   ├── IDBManagerDialog.vue        # IndexedDB archive manager
+│   ├── SettingsDialog.vue          # Language and theme preferences
 │   ├── StyleEditor.vue             # Style preset selector / editor
 │   ├── StylePresetManagerDialog.vue # Manage custom style presets
 │   └── ConfirmDialog.vue           # Confirm dialog for dirty-state checks
@@ -92,7 +93,8 @@ src/
 │   ├── useAnnotations.ts           # Core annotation state + command dispatch
 │   ├── useCommandHistory.ts        # Command-pattern undo/redo engine
 │   ├── useI18n.ts                  # Internationalization (zh-CN / en)
-│   └── useIDB.ts                   # IndexedDB persistence utilities
+│   ├── useIDB.ts                   # IndexedDB persistence and JSON/MsgPack utilities
+│   └── usePreferences.ts           # Theme preference and document-level theme sync
 ├── types/
 │   └── annotation.ts               # TypeScript interfaces (Box, Style, LabelStyle, Slot, etc.)
 ├── constants/

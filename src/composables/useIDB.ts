@@ -6,6 +6,7 @@ import { encode as msgpackEncode, decode as msgpackDecode } from '@msgpack/msgpa
 const DB_NAME = 'rect-annotator-v1'
 const STORE_PROJECTS = 'projects'
 const STORE_PRESETS = 'stylePresets'
+export type ExportFormat = 'json' | 'msgpack'
 
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -173,10 +174,15 @@ export async function importAllDB(data: DBExport): Promise<void> {
 
 // ── 单项目 导入/导出（JSON + MsgPack） ──
 
-function determineFormat(fileName: string): 'json' | 'msgpack' {
+export function determineFormat(fileName: string): ExportFormat {
   const lower = fileName.toLowerCase()
   if (lower.endsWith('.msgpack') || lower.endsWith('.mpk')) return 'msgpack'
   return 'json'
+}
+
+export function downloadProject(data: AnnotationData, format: ExportFormat): void {
+  if (format === 'msgpack') downloadMsgPack(data)
+  else downloadJSON(data)
 }
 
 export function downloadJSON(data: AnnotationData): void {
@@ -212,6 +218,10 @@ export function uploadJSON(): Promise<AnnotationData> {
 
 export function uploadMsgPack(): Promise<AnnotationData> {
   return uploadFile('msgpack')
+}
+
+export function uploadProject(): Promise<AnnotationData> {
+  return uploadFile()
 }
 
 function uploadFile(expectFormat?: 'json' | 'msgpack'): Promise<AnnotationData> {
@@ -278,6 +288,11 @@ export async function downloadAllDBMsgPack(): Promise<void> {
   a.click()
   document.body.removeChild(a)
   URL.revokeObjectURL(url)
+}
+
+export async function downloadAllDB(format: ExportFormat): Promise<void> {
+  if (format === 'msgpack') await downloadAllDBMsgPack()
+  else await downloadAllDBJson()
 }
 
 export function uploadAllDB(): Promise<DBExport> {

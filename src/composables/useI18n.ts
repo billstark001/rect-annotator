@@ -5,8 +5,12 @@ const savedLocale = (localStorage.getItem('rect-annotator-locale') || 'zh') as '
 export const locale = ref<'zh' | 'en'>(savedLocale === 'en' ? 'en' : 'zh')
 
 export function toggleLocale() {
-  locale.value = locale.value === 'zh' ? 'en' : 'zh'
-  localStorage.setItem('rect-annotator-locale', locale.value)
+  setLocale(locale.value === 'zh' ? 'en' : 'zh')
+}
+
+export function setLocale(nextLocale: 'zh' | 'en') {
+  locale.value = nextLocale
+  localStorage.setItem('rect-annotator-locale', nextLocale)
 }
 
 export const translations = {
@@ -25,9 +29,16 @@ export const translations = {
       save: '💾 保存',
       saveTooltip: '保存 (Ctrl+S)',
       themeTooltip: '切换亮色/暗色主题',
+      settings: '⚙️ 设置',
+      settingsTooltip: '语言与主题设置',
       projectNamePlaceholder: '项目名称',
       boxCount: '{count} 个标注框',
       manageArchive: '💾 管理存档',
+      exportProject: '⬇️ 导出项目',
+      importProject: '⬆️ 导入项目',
+      exportFormatTooltip: '导出格式',
+      formatJson: 'JSON',
+      formatMsgPack: 'MsgPack',
       downloadJson: '⬇️ 下载',
       importJson: '⬆️ 导入',
     },
@@ -49,6 +60,10 @@ export const translations = {
       uploadPrompt: '点击此处或拖拽图片上传',
       editContextMenu: '✏️ 编辑',
       deleteContextMenu: '🗑️ 删除',
+      zoomOut: '缩小',
+      zoomIn: '放大',
+      zoomReset: '100%',
+      zoomAuto: '自动缩放',
     },
     editDialog: {
       title: '✏️ 编辑标注框',
@@ -96,6 +111,11 @@ export const translations = {
       delete: '删除',
       exportImportSection: '导入/导出',
       singleProject: '单项目',
+      exportProject: '导出项目',
+      importProjectAuto: '导入项目',
+      importProjectAutoHint: '自动识别 .json / .msgpack / .mpk',
+      jsonHint: 'JSON 可读，适合调试',
+      msgpackHint: 'MsgPack 更紧凑，适合归档传输',
       exportProjectJson: '导出 JSON',
       exportProjectMsgPack: '导出 MsgPack',
       importProjectJson: '导入 JSON',
@@ -142,6 +162,14 @@ export const translations = {
     confirmDialog: {
       confirm: '确认',
       cancel: '取消',
+    },
+    settings: {
+      title: '⚙️ 设置',
+      themeLabel: '主题',
+      themeDark: '暗色',
+      themeLight: '亮色',
+      localeLabel: '语言',
+      close: '关闭',
     },
     messages: {
       untitledProject: '未命名项目',
@@ -195,9 +223,16 @@ export const translations = {
       save: '💾 Save',
       saveTooltip: 'Save (Ctrl+S)',
       themeTooltip: 'Toggle light/dark theme',
+      settings: '⚙️ Settings',
+      settingsTooltip: 'Language and theme settings',
       projectNamePlaceholder: 'Project Name',
       boxCount: '{count} Box | {count} Boxes',
       manageArchive: '💾 Manage Archive',
+      exportProject: '⬇️ Export Project',
+      importProject: '⬆️ Import Project',
+      exportFormatTooltip: 'Export format',
+      formatJson: 'JSON',
+      formatMsgPack: 'MsgPack',
       downloadJson: '⬇️ Download',
       importJson: '⬆️ Import',
     },
@@ -219,6 +254,10 @@ export const translations = {
       uploadPrompt: 'Click here or drag an image to upload',
       editContextMenu: '✏️ Edit',
       deleteContextMenu: '🗑️ Delete',
+      zoomOut: 'Zoom out',
+      zoomIn: 'Zoom in',
+      zoomReset: '100%',
+      zoomAuto: 'Fit',
     },
     editDialog: {
       title: '✏️ Edit Annotation Box',
@@ -266,6 +305,11 @@ export const translations = {
       delete: 'Delete',
       exportImportSection: 'Export / Import',
       singleProject: 'Single Project',
+      exportProject: 'Export Project',
+      importProjectAuto: 'Import Project',
+      importProjectAutoHint: 'Auto-detects .json / .msgpack / .mpk',
+      jsonHint: 'JSON is readable and debug-friendly',
+      msgpackHint: 'MsgPack is more compact for archives and transfer',
       exportProjectJson: 'Export JSON',
       exportProjectMsgPack: 'Export MsgPack',
       importProjectJson: 'Import JSON',
@@ -312,6 +356,14 @@ export const translations = {
     confirmDialog: {
       confirm: 'Confirm',
       cancel: 'Cancel',
+    },
+    settings: {
+      title: '⚙️ Settings',
+      themeLabel: 'Theme',
+      themeDark: 'Dark',
+      themeLight: 'Light',
+      localeLabel: 'Language',
+      close: 'Close',
     },
     messages: {
       untitledProject: 'Untitled Project',

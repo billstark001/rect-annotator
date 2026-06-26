@@ -11,7 +11,7 @@
   </AnnotationViewer>
 -->
 <template>
-  <div class="viewer-root" ref="rootRef">
+  <div class="viewer-root">
     <div class="viewer-container" ref="containerRef">
       <img
         ref="imgRef"
@@ -30,25 +30,33 @@
         :style="{ ...getBoxRect(box), ...getBoxCSS(box) }"
       />
 
-      <!-- 为每个 box 渲染 slot 容器，吸附到对应位置 -->
-      <div
-        v-for="box in boxes"
-        :key="'slot-' + box.id"
-        class="viewer-slot"
-        :style="getSlotStyle(box)"
-      >
-        <slot :name="box.id" :box="box" />
-      </div>
+      <!-- 为每个 box 渲染 slot 或 label fallback，吸附到对应位置 -->
+      <template v-for="box in boxes" :key="'slot-' + box.id">
+        <div
+          v-if="hasBoxSlot(box.id)"
+          class="viewer-slot"
+          :style="getSlotStyle(box)"
+        >
+          <slot :name="box.id" :box="box" />
+        </div>
+        <div
+          v-else
+          class="viewer-label-slot"
+          :style="getSlotStyle(box)"
+        >
+          <span class="viewer-label-inner" :style="getLabelCSS(box)">{{ box.label }}</span>
+        </div>
+      </template>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import type { AnnotationBox, SlotAttachment, AnchorPoint, LabelStyle } from '../types/annotation'
+import { ref, onMounted, onBeforeUnmount, nextTick, useSlots } from 'vue'
+import type { AnnotationBox, SlotAttachment } from '../types/annotation'
 import { DEFAULT_GLOBAL_ATTACHMENT } from '../constants/attachmentPresets'
-import { getAnchorPosPixel, getSlotStyle as getSlotStyleShared, anchorToTransform } from '../utils/annotationLayout'
-import { boxStyleToCSS } from '../utils/color'
+import { DEFAULT_LABEL_STYLE } from '../constants/stylePresets'
+import { getSlotStyle as getSlotStyleShared, getBoxRectPx, labelStyleToCSS, getBoxCSS as getBoxCSSShared } from '../utils/annotationLayout'
 
 interface Props {
   image: string
@@ -70,9 +78,10 @@ const props = withDefaults(defineProps<Props>(), {
 const imgRef = ref<HTMLImageElement>()
 const containerRef = ref<HTMLDivElement>()
 const displaySize = ref({ w: 0, h: 0 })
+const slots = useSlots()
 
 function onImageLoad() {
-  updateDisplaySize()
+  afterImageReady()
 }
 
 function updateDisplaySize() {
@@ -83,15 +92,18 @@ function updateDisplaySize() {
 
 // 坐标辅助
 function getBoxRect(box: AnnotationBox) {
-  const { w, h } = displaySize.value
+  const rect = getBoxRectPx(box, displaySize.value.w, displaySize.value.h)
   return {
-    left:   `${box.x * w}px`,
-    top:    `${box.y * h}px`,
-    width:  `${box.width * w}px`,
-    height: `${box.height * h}px`,
+    left: `${rect.left}px`,
+    top: `${rect.top}px`,
+    width: `${rect.width}px`,
+    height: `${rect.height}px`,
   }
 }
 
+function getBoxCSS(box: AnnotationBox) {
+  return getBoxCSSShared(box)
+}
 
 function getSlotStyle(box: AnnotationBox): Record<string, string> {
   const att: SlotAttachment =
@@ -99,11 +111,30 @@ function getSlotStyle(box: AnnotationBox): Record<string, string> {
   return getSlotStyleShared(box, att, displaySize.value.w, displaySize.value.h)
 }
 
-// ResizeObserver
+function getLabelCSS(box: AnnotationBox) {
+  return labelStyleToCSS(box.labelStyle ?? DEFAULT_LABEL_STYLE)
+}
+
+function hasBoxSlot(id: string) {
+  return typeof slots[id] === 'function'
+}
+
+function afterImageReady() {
+  updateDisplaySize()
+  nextTick(updateDisplaySize)
+}
+
+let resizeObserver: ResizeObserver | null = null
+
 onMounted(() => {
-  const ro = new ResizeObserver(updateDisplaySize)
-  if (containerRef.value) ro.observe(containerRef.value)
-  onBeforeUnmount(() => ro.disconnect())
+  resizeObserver = new ResizeObserver(updateDisplaySize)
+  if (imgRef.value) resizeObserver.observe(imgRef.value)
+  if (containerRef.value) resizeObserver.observe(containerRef.value)
+  if (imgRef.value?.complete) afterImageReady()
+})
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
 })
 </script>
 
@@ -126,12 +157,14 @@ onMounted(() => {
   box-sizing: border-box;
   pointer-events: none;
 }
-.viewer-slot {
+.viewer-slot,
+.viewer-label-slot {
   position: absolute;
-  /* 不要 overflow: hidden，slot 内容可任意尺寸 */
   pointer-events: auto;
-  /* 让 slot 内容按自身尺寸布局 */
   width: max-content;
   height: max-content;
+}
+.viewer-label-inner {
+  display: inline-block;
 }
 </style>
