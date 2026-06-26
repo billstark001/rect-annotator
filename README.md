@@ -1,6 +1,6 @@
 # rect-annotator
 
-An interactive image and slide annotation workbench built with Vue 3 and Vite, designed specifically for slide presentation frameworks using front-end technologies (such as **Slidev**).
+An interactive image and slide annotation workbench built with **Vue 3** and **Vite**, designed specifically for slide presentation frameworks using front-end technologies (such as **Slidev**).
 
 ## 📌 Purpose
 
@@ -13,11 +13,17 @@ The workbench outputs a clean JSON configuration containing all annotation speci
 ## ✨ Features
 
 - 🌐 **Internationalization**: Bilingual UI support for Chinese and English, saving preferences to `localStorage`.
-- 🖱️ **Interactive Canvas**: Visually draw, move, and scale bounding boxes with 8-way handles.
-- 🎨 **Style Editor**: Customize the border color, width, border style (dashed, double, dotted, etc.), border radius, background opacity, and outlines of the selected bounding box.
-- 🔌 **Dynamic Slot Snapping**: Align slot elements to any of the 9 anchor points on a bounding box (e.g., top-right-out, center, bottom-center-out) with pixel-level padding. Supports both global presets and per-box overrides.
-- 💾 **IndexedDB Archive Manager**: Save work progress locally in the browser and reload projects at any time.
-- ⬇️ **JSON Import & Export**: Export the project as a JSON file, or import existing JSON configurations to continue editing.
+- 🖱️ **Interactive Canvas**: Visually draw, move, and scale bounding boxes with 8-way resize handles. Switch between **draw mode** and **select mode**.
+- 🎨 **Box Style Editor**: Customize border color, width, border style (dashed, double, dotted, etc.), border radius, background opacity, and outlines for each bounding box.
+- 🏷️ **Label Style**: Independently configure label text color, font size, font weight, font family, background color/opacity, border radius, and padding.
+- 🧩 **Dynamic Slot Snapping**: Align slot elements to any of the 9 anchor points on a bounding box (e.g., top-right-out, center, bottom-center-out) with pixel-level padding. Supports both global presets and per-box overrides.
+- 🔄 **Undo / Redo (Command Pattern)**: Full command-based undo/redo stack. Supports keyboard shortcuts `Cmd/Ctrl+Z` (undo), `Cmd/Ctrl+Shift+Z` or `Cmd/Ctrl+Y` (redo). Drag/resize commits only on mouse release to avoid excessive history entries.
+- 💾 **Save & Dirty State**: Save projects directly to IndexedDB (overwrites if opened from archive, otherwise prompts for a new entry). Unsaved changes are indicated by a badge and protected by `beforeunload`.
+- 🗄️ **IndexedDB Archive Manager**: Browse, load, rename, and delete locally saved projects.
+- ⬇️ **JSON / MsgPack Import & Export**: Export the project as a JSON file, or import existing configurations to continue editing. Supports **MessagePack** binary format for compact storage.
+- 🎨 **Style Presets**: Manage built-in and user-defined style presets. Register, edit, and remove custom presets via IDB. Built-in presets are read-only.
+- 🌗 **Theme Switch**: Toggle between dark and light themes. Preference is persisted in `localStorage`.
+- ⬆️ **Image Replacement**: Upload a new image at any time; dirty-state check warns before discarding changes.
 - 📦 **Independent Component Bundling**: Separate library build outputs a lightweight, minified `AnnotationViewer` bundle (ESM and CommonJS) ready to be integrated into slide players.
 
 ---
@@ -52,8 +58,60 @@ Bundles and minifies the standalone `AnnotationViewer` component into `dist-lib/
 pnpm build:lib
 ```
 
+### Type Check
+
+```bash
+pnpm typecheck
+```
+
 ---
 
 ## 🚀 GitHub Pages Deployment
 
 This repository includes a pre-configured CI/CD workflow at `.github/workflows/deploy.yml`. Pushing code to the `main` branch automatically triggers the build and deploys the static editor app to GitHub Pages.
+
+---
+
+## 📁 Project Structure
+
+```
+src/
+├── App.vue                         # Main application shell
+├── main.ts                         # App entry point
+├── viewer-entry.ts                 # Viewer library entry point
+├── style.css                       # Global CSS + theme variables
+├── components/
+│   ├── AnnotationCanvas.vue        # Interactive canvas (draw, drag, resize)
+│   ├── AnnotationViewer.vue        # Standalone viewer component (library build)
+│   ├── EditDialog.vue              # Box and label style editor dialog
+│   ├── IDBManagerDialog.vue        # IndexedDB archive manager
+│   ├── StyleEditor.vue             # Style preset selector / editor
+│   ├── StylePresetManagerDialog.vue # Manage custom style presets
+│   └── ConfirmDialog.vue           # Confirm dialog for dirty-state checks
+├── composables/
+│   ├── useAnnotations.ts           # Core annotation state + command dispatch
+│   ├── useCommandHistory.ts        # Command-pattern undo/redo engine
+│   ├── useI18n.ts                  # Internationalization (zh-CN / en)
+│   └── useIDB.ts                   # IndexedDB persistence utilities
+├── types/
+│   └── annotation.ts               # TypeScript interfaces (Box, Style, LabelStyle, Slot, etc.)
+├── constants/
+│   ├── attachmentPresets.ts        # Slot attachment presets
+│   └── stylePresets.ts             # Built-in and default style presets
+└── utils/
+    ├── annotationLayout.ts         # Shared geometry helpers (slot positioning, label CSS)
+    └── color.ts                    # Color / border style CSS conversion
+```
+
+---
+
+## ⌨️ Keyboard Shortcuts
+
+| Shortcut              | Action        |
+|-----------------------|---------------|
+| `Cmd/Ctrl + Z`        | Undo          |
+| `Cmd/Ctrl + Shift + Z`| Redo          |
+| `Cmd/Ctrl + Y`        | Redo          |
+| `Cmd/Ctrl + S`        | Save          |
+| `Delete` / `Backspace`| Delete selected box |
+| `Escape`              | Deselect all  |

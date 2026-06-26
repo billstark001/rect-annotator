@@ -2,17 +2,19 @@
 <template>
   <Teleport to="body">
     <div v-if="visible" class="dialog-backdrop" @click.self="$emit('close')">
-      <div class="dialog" style="min-width:400px">
+      <div class="dialog" style="min-width:440px;max-height:90vh;overflow-y:auto">
         <h2>{{ t('idbDialog.title') }}</h2>
 
+        <!-- 保存当前项目 -->
         <div class="section-title">{{ t('idbDialog.saveCurrent') }}</div>
         <div class="form-group row" style="gap:8px">
           <input type="text" v-model="saveName" :placeholder="t('idbDialog.projectName')" style="flex:1" />
           <button class="primary" @click="doSave" :disabled="!saveName.trim()">{{ t('idbDialog.save') }}</button>
         </div>
 
+        <!-- 已保存的项目 -->
         <div class="section-title" style="margin-top:16px">{{ t('idbDialog.savedProjects') }}</div>
-        <div v-if="keys.length === 0" style="color:#8b949e;font-size:13px;padding:8px 0">
+        <div v-if="keys.length === 0" style="color:var(--text-muted);font-size:13px;padding:8px 0">
           {{ t('idbDialog.noSavedProjects') }}
         </div>
         <div v-else class="key-list">
@@ -25,6 +27,26 @@
           </div>
         </div>
 
+        <!-- 导入/导出分区 -->
+        <div class="section-title" style="margin-top:16px">{{ t('idbDialog.exportImportSection') }}</div>
+
+        <!-- 单项目导出 -->
+        <div class="subsection-title">{{ t('idbDialog.singleProject') }}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button @click="doExportProjectJson" :disabled="!hasCurrentData">{{ t('idbDialog.exportProjectJson') }}</button>
+          <button @click="doExportProjectMsgPack" :disabled="!hasCurrentData">{{ t('idbDialog.exportProjectMsgPack') }}</button>
+          <button @click="doImportProjectJson">{{ t('idbDialog.importProjectJson') }}</button>
+          <button @click="doImportProjectMsgPack">{{ t('idbDialog.importProjectMsgPack') }}</button>
+        </div>
+
+        <!-- 整库导出/导入 -->
+        <div class="subsection-title" style="margin-top:12px">{{ t('idbDialog.wholeDatabase') }}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button @click="doExportAllJson">{{ t('idbDialog.exportAllJson') }}</button>
+          <button @click="doExportAllMsgPack">{{ t('idbDialog.exportAllMsgPack') }}</button>
+          <button @click="doImportAll">{{ t('idbDialog.importAll') }}</button>
+        </div>
+
         <div class="dialog-footer">
           <button @click="$emit('close')">{{ t('idbDialog.close') }}</button>
         </div>
@@ -34,24 +56,34 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, watch, computed } from 'vue'
 import type { AnnotationData } from '../types/annotation'
-import { idbSave, idbLoad, idbListKeys, idbDelete } from '../composables/useIDB'
+import type { ProjectSource } from '../composables/useAnnotations'
+import {
+  idbSave, idbLoad, idbListKeys, idbDelete,
+  downloadJSON, downloadMsgPack, uploadJSON, uploadMsgPack,
+  downloadAllDBJson, downloadAllDBMsgPack, uploadAllDB, importAllDB,
+} from '../composables/useIDB'
 import { t } from '../composables/useI18n'
 
 const props = defineProps<{
   visible: boolean
   currentData: AnnotationData | null
+  currentSource: ProjectSource
+  isDirty: boolean
 }>()
 
 const emit = defineEmits<{
   'close': []
   'load': [data: AnnotationData]
+  'save': [name: string]
   'message': [msg: string]
 }>()
 
 const saveName = ref('')
 const keys = ref<string[]>([])
+
+const hasCurrentData = computed(() => !!props.currentData?.imageDataUrl)
 
 watch(() => props.visible, async (v) => {
   if (v) {
@@ -61,11 +93,9 @@ watch(() => props.visible, async (v) => {
 })
 
 async function doSave() {
-  if (!props.currentData || !saveName.value.trim()) return
-  const data = { ...props.currentData, name: saveName.value.trim() }
-  await idbSave(data)
+  if (!saveName.value.trim()) return
+  emit('save', saveName.value.trim())
   keys.value = await idbListKeys()
-  emit('message', t('messages.saved', { name: saveName.value }))
 }
 
 async function doLoad(key: string) {
@@ -79,6 +109,70 @@ async function doLoad(key: string) {
 async function doDelete(key: string) {
   await idbDelete(key)
   keys.value = await idbListKeys()
+  emit('message', t('messages.deleted', { name: key }))
+}
+
+// ── 单项目导出/导入 ──
+function doExportProjectJson() {
+  if (!props.currentData) return
+  downloadJSON(props.currentData)
+  emit('message', t('messages.exported', { name: props.currentData.name || 'project' }))
+}
+
+function doExportProjectMsgPack() {
+  if (!props.currentData) return
+  downloadMsgPack(props.currentData)
+  emit('message', t('messages.exported', { name: props.currentData.name || 'project' }))
+}
+
+async function doImportProjectJson() {
+  try {
+    const data = await uploadJSON()
+    emit('load', data)
+    emit('close')
+  } catch {
+    emit('message', t('messages.importFailed'))
+  }
+}
+
+async function doImportProjectMsgPack() {
+  try {
+    const data = await uploadMsgPack()
+    emit('load', data)
+    emit('close')
+  } catch {
+    emit('message', t('messages.importFailed'))
+  }
+}
+
+// ── 整库导出/导入 ──
+async function doExportAllJson() {
+  try {
+    await downloadAllDBJson()
+    emit('message', t('messages.dbExported'))
+  } catch {
+    emit('message', t('messages.exportFailed'))
+  }
+}
+
+async function doExportAllMsgPack() {
+  try {
+    await downloadAllDBMsgPack()
+    emit('message', t('messages.dbExported'))
+  } catch {
+    emit('message', t('messages.exportFailed'))
+  }
+}
+
+async function doImportAll() {
+  try {
+    const data = await uploadAllDB()
+    await importAllDB(data)
+    keys.value = await idbListKeys()
+    emit('message', t('messages.dbImported'))
+  } catch {
+    emit('message', t('messages.importFailed'))
+  }
 }
 </script>
 
@@ -87,10 +181,16 @@ async function doDelete(key: string) {
 .key-item {
   display: flex; align-items: center; justify-content: space-between;
   padding: 8px 10px;
-  background: #0d1117;
-  border: 1px solid #21262d;
+  background: var(--box-item-bg);
+  border: 1px solid var(--panel-border);
   border-radius: 6px;
 }
 .key-item span { font-size: 13px; }
 .key-actions { display: flex; gap: 6px; }
+.subsection-title {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+  font-weight: 600;
+}
 </style>

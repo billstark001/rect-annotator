@@ -45,9 +45,10 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import type { AnnotationBox, SlotAttachment, AnchorPoint } from '../types/annotation'
+import type { AnnotationBox, SlotAttachment, AnchorPoint, LabelStyle } from '../types/annotation'
 import { DEFAULT_GLOBAL_ATTACHMENT } from '../constants/attachmentPresets'
-import { boxStyleToCSS, anchorToTransform } from '../utils/color'
+import { getAnchorPosPixel, getSlotStyle as getSlotStyleShared, anchorToTransform } from '../utils/annotationLayout'
+import { boxStyleToCSS } from '../utils/color'
 
 interface Props {
   image: string
@@ -91,57 +92,11 @@ function getBoxRect(box: AnnotationBox) {
   }
 }
 
-function getBoxCSS(box: AnnotationBox) {
-  return boxStyleToCSS(box.style)
-}
 
-/**
- * 计算指定锚点在显示坐标系中的位置
- */
-function getAnchorPos(box: AnnotationBox, anchor: AnchorPoint): { x: number; y: number } {
-  const { w, h } = displaySize.value
-  const l = box.x * w
-  const t = box.y * h
-  const r = l + box.width * w
-  const b = t + box.height * h
-  const cx = (l + r) / 2
-  const cy = (t + b) / 2
-
-  const map: Record<AnchorPoint, { x: number; y: number }> = {
-    'top-left':     { x: l,  y: t  },
-    'top':          { x: cx, y: t  },
-    'top-right':    { x: r,  y: t  },
-    'left':         { x: l,  y: cy },
-    'center':       { x: cx, y: cy },
-    'right':        { x: r,  y: cy },
-    'bottom-left':  { x: l,  y: b  },
-    'bottom':       { x: cx, y: b  },
-    'bottom-right': { x: r,  y: b  },
-  }
-  return map[anchor]
-}
-
-/**
- * 计算 slot 容器的 CSS 样式（position + transform）
- * 实现原理：
- *   1. 取 boxAnchor 在图片坐标中的像素位置
- *   2. 加 padding 偏移
- *   3. 用 CSS transform 将 slot 元素的 slotAnchor 对齐到该点
- */
 function getSlotStyle(box: AnnotationBox): Record<string, string> {
   const att: SlotAttachment =
     props.slotAttachments?.[box.id] ?? props.globalAttachment ?? DEFAULT_GLOBAL_ATTACHMENT
-
-  const boxPos = getAnchorPos(box, att.boxAnchor)
-  const finalX = boxPos.x + att.paddingX
-  const finalY = boxPos.y + att.paddingY
-  const transform = anchorToTransform(att.slotAnchor)
-
-  return {
-    left:      `${finalX}px`,
-    top:       `${finalY}px`,
-    transform,
-  }
+  return getSlotStyleShared(box, att, displaySize.value.w, displaySize.value.h)
 }
 
 // ResizeObserver

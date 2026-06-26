@@ -8,7 +8,7 @@
     </div>
 
     <!-- 图片 + 标注区域 -->
-    <div v-else class="canvas-scroll">
+    <div v-else class="canvas-scroll" ref="scrollRef" @mousedown.left="onScrollMouseDown">
       <div class="image-container" ref="containerRef">
         <img
           ref="imgRef"
@@ -30,8 +30,6 @@
           @mousedown.left.stop.prevent="onBoxMouseDown($event, box.id)"
           @contextmenu.prevent.stop="onBoxContextMenu($event, box.id)"
         >
-          <span class="box-label">{{ box.label }}</span>
-
           <!-- 选中时：8个缩放手柄 -->
           <template v-if="box.id === selectedId">
             <div
@@ -42,6 +40,16 @@
               @mousedown.left.stop.prevent="onHandleMouseDown($event, box.id, h.key)"
             />
           </template>
+        </div>
+
+        <!-- 标签（Slot 吸附定位） -->
+        <div
+          v-for="box in boxes"
+          :key="'label-' + box.id"
+          class="ann-label-slot"
+          :style="getLabelSlotStyle(box)"
+        >
+          <span class="ann-label-inner" :style="getLabelCSS(box)">{{ box.label }}</span>
         </div>
 
         <!-- 绘制预览 -->
@@ -63,9 +71,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
-import type { AnnotationBox } from '../types/annotation'
+import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import type { AnnotationBox, SlotAttachment, AnchorPoint } from '../types/annotation'
 import { boxStyleToCSS } from '../utils/color'
+import { getSlotStyle, labelStyleToCSS, getBoxRectPx } from '../utils/annotationLayout'
+import { DEFAULT_GLOBAL_ATTACHMENT } from '../constants/attachmentPresets'
+import { DEFAULT_LABEL_STYLE } from '../constants/stylePresets'
 import { t } from '../composables/useI18n'
 
 type ResizeKey = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
@@ -86,11 +97,21 @@ const props = defineProps<{
   selectedId: string | null
   imageDataUrl: string
   drawMode: boolean
+  /** 全局吸附样式（默认标签位置） */
+  globalAttachment?: SlotAttachment
+  /** 各框独立吸附样式 */
+  slotAttachments?: Record<string, SlotAttachment>
 }>()
 
 const emit = defineEmits<{
   'box-add': [x: number, y: number, w: number, h: number]
+  /** 临时更新（拖动中） */
   'box-update': [id: string, patch: Partial<Pick<AnnotationBox, 'x'|'y'|'width'|'height'>>]
+  /** 提交变换（鼠标松开时，产生 undo 记录），携带 before（初始）/ after（最终） */
+  'box-transform-commit': [id: string, payload: {
+    before: Partial<Pick<AnnotationBox, 'x'|'y'|'width'|'height'>>
+    after: Partial<Pick<AnnotationBox, 'x'|'y'|'width'|'height'>>
+  }]
   'box-select': [id: string | null]
   'box-delete': [id: string]
   'box-edit': [id: string]
@@ -98,6 +119,7 @@ const emit = defineEmits<{
 }>()
 
 const outerRef = ref<HTMLDivElement>()
+const scrollRef = ref<HTMLDivElement>()
 const containerRef = ref<HTMLDivElement>()
 const imgRef = ref<HTMLImageElement>()
 const displaySize = ref({ w: 0, h: 0 })
@@ -108,15 +130,22 @@ const interactMode = ref<Mode>('idle')
 const isDrawing = computed(() => interactMode.value === 'drawing')
 const drawStart = ref({ x: 0, y: 0 })
 const drawCurrent = ref({ x: 0, y: 0 })
+
+// 拖动/缩放状态（保存初始值，mouseup 时计算最终 patch）
 const moveState = ref({ mx: 0, my: 0, bx: 0, by: 0, id: '' })
 const resizeState = ref({ mx: 0, my: 0, bx: 0, by: 0, bw: 0, bh: 0, id: '', dir: 'se' as ResizeKey })
 
 // 右键菜单
 const contextMenu = reactive({ visible: false, x: 0, y: 0, boxId: '' })
 
+function updateDisplaySize() {
+  if (imgRef.value) {
+    displaySize.value = { w: imgRef.value.offsetWidth, h: imgRef.value.offsetHeight }
+  }
+}
+
 function onImageLoad() {
-  const img = imgRef.value!
-  displaySize.value = { w: img.offsetWidth, h: img.offsetHeight }
+  afterImageReady()
 }
 
 function getImgRelPos(clientX: number, clientY: number) {
@@ -128,17 +157,28 @@ function getImgRelPos(clientX: number, clientY: number) {
 }
 
 function getBoxRect(box: AnnotationBox) {
-  const { w, h } = displaySize.value
+  const rect = getBoxRectPx(box, displaySize.value.w, displaySize.value.h)
   return {
-    left:   `${box.x * w}px`,
-    top:    `${box.y * h}px`,
-    width:  `${box.width * w}px`,
-    height: `${box.height * h}px`,
+    left: `${rect.left}px`,
+    top: `${rect.top}px`,
+    width: `${rect.width}px`,
+    height: `${rect.height}px`,
   }
 }
 
 function getBoxCSS(box: AnnotationBox) {
   return boxStyleToCSS(box.style)
+}
+
+function getLabelSlotStyle(box: AnnotationBox) {
+  const att: SlotAttachment =
+    props.slotAttachments?.[box.id] ?? props.globalAttachment ?? DEFAULT_GLOBAL_ATTACHMENT
+  return getSlotStyle(box, att, displaySize.value.w, displaySize.value.h)
+}
+
+function getLabelCSS(box: AnnotationBox) {
+  const ls = box.labelStyle ?? DEFAULT_LABEL_STYLE
+  return labelStyleToCSS(ls)
 }
 
 const drawPreviewStyle = computed(() => {
@@ -153,7 +193,15 @@ const drawPreviewStyle = computed(() => {
   }
 })
 
-// ── 鼠标事件 ──────────────────────────────────────────────
+// ── 鼠标事件 ──
+
+function onScrollMouseDown(e: MouseEvent) {
+  const target = e.target as HTMLElement
+  if (target === scrollRef.value || target === containerRef.value) {
+    contextMenu.visible = false
+    if (!props.drawMode) emit('box-select', null)
+  }
+}
 
 function onContainerMouseDown(e: MouseEvent) {
   contextMenu.visible = false
@@ -208,12 +256,14 @@ function onCtxDelete() {
 
 function onKeyDown(e: KeyboardEvent) {
   if (e.key === 'Delete' || e.key === 'Backspace') {
+    const tag = (e.target as HTMLElement)?.tagName?.toLowerCase()
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return
     if (props.selectedId) emit('box-delete', props.selectedId)
   }
   if (e.key === 'Escape') emit('box-select', null)
 }
 
-// ── 全局 mousemove / mouseup ────────────────────────────
+// ── 全局 mousemove / mouseup ──
 
 function onGlobalMouseMove(e: MouseEvent) {
   if (!imgRef.value) return
@@ -246,6 +296,26 @@ function onGlobalMouseUp() {
     const w = Math.abs(drawCurrent.value.x - drawStart.value.x)
     const h = Math.abs(drawCurrent.value.y - drawStart.value.y)
     if (w > 0.01 && h > 0.01) emit('box-add', x, y, w, h)
+  } else if (interactMode.value === 'moving') {
+    const { mx, my, bx, by, id } = moveState.value
+    // 从未自 props 读取最新值，因为 box-update 已实时同步到 props.boxes
+    const box = props.boxes.find(b => b.id === id)
+    if (box && (box.x !== bx || box.y !== by)) {
+      // 始终提交结构化 { before, after }，让 useAnnotations 的 commitTransform 正确记录 undo 快照
+      emit('box-transform-commit', id, {
+        before: { x: bx, y: by },
+        after: { x: box.x, y: box.y },
+      })
+    }
+  } else if (interactMode.value === 'resizing') {
+    const { bx, by, bw, bh, id } = resizeState.value
+    const box = props.boxes.find(b => b.id === id)
+    if (box && (box.width !== bw || box.height !== bh)) {
+      emit('box-transform-commit', id, {
+        before: { x: bx, y: by, width: bw, height: bh },
+        after: { x: box.x, y: box.y, width: box.width, height: box.height },
+      })
+    }
   }
   interactMode.value = 'idle'
   unbindGlobal()
@@ -260,13 +330,32 @@ function unbindGlobal() {
   window.removeEventListener('mouseup', onGlobalMouseUp)
 }
 
-// ResizeObserver 响应容器尺寸变化
-onMounted(() => {
-  const ro = new ResizeObserver(() => {
-    if (imgRef.value) displaySize.value = { w: imgRef.value.offsetWidth, h: imgRef.value.offsetHeight }
+// 图片加载后：更新尺寸 + 重新 attach ResizeObserver
+function afterImageReady() {
+  updateDisplaySize()
+  nextTick(() => {
+    updateDisplaySize()
+    setupResizeObserver()
   })
-  if (containerRef.value) ro.observe(containerRef.value)
-  onBeforeUnmount(() => ro.disconnect())
+}
+
+let resizeObserver: ResizeObserver | null = null
+
+function setupResizeObserver() {
+  if (resizeObserver) resizeObserver.disconnect()
+  resizeObserver = new ResizeObserver(() => { updateDisplaySize() })
+  if (imgRef.value) resizeObserver.observe(imgRef.value)
+  if (containerRef.value) resizeObserver.observe(containerRef.value)
+}
+
+onMounted(() => {
+  window.addEventListener('resize', updateDisplaySize)
+  // 如果挂载时已有图片（例如从 IDB 加载），初始化尺寸 + observer
+  if (imgRef.value) afterImageReady()
+  onBeforeUnmount(() => {
+    window.removeEventListener('resize', updateDisplaySize)
+    if (resizeObserver) resizeObserver.disconnect()
+  })
   outerRef.value?.focus()
 })
 </script>
@@ -277,7 +366,7 @@ onMounted(() => {
   overflow: hidden;
   position: relative;
   outline: none;
-  background: #0d1117;
+  background: var(--bg-color, #0d1117);
 }
 .canvas-scroll {
   width: 100%; height: 100%;
@@ -289,14 +378,20 @@ onMounted(() => {
 }
 .image-container {
   position: relative;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
   line-height: 0;
   overflow: visible;
 }
 .ann-img {
   display: block;
   max-width: 100%;
-  max-height: calc(100vh - 120px);
+  max-height: 100%;
+  width: auto;
+  height: auto;
   user-select: none;
 }
 .ann-box {
@@ -316,15 +411,16 @@ onMounted(() => {
   border: 1px dashed #58a6ff;
   pointer-events: none;
 }
-.box-label {
+/* 标签浮层 */
+.ann-label-slot {
   position: absolute;
-  bottom: 100%;
-  left: 0;
-  background: rgba(0,0,0,0.65);
-  color: #fff;
-  font-size: 11px;
-  padding: 1px 5px;
-  border-radius: 3px 3px 0 0;
+  pointer-events: none;
+  width: max-content;
+  height: max-content;
+  z-index: 5;
+}
+.ann-label-inner {
+  display: inline-block;
   white-space: nowrap;
   pointer-events: none;
   line-height: 1.6;
@@ -333,7 +429,7 @@ onMounted(() => {
   position: absolute;
   width: 10px; height: 10px;
   background: #58a6ff;
-  border: 2px solid #0d1117;
+  border: 2px solid var(--bg-color, #0d1117);
   border-radius: 2px;
   transform: translate(-50%, -50%);
   z-index: 20;

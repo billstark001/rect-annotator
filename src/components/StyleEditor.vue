@@ -6,7 +6,7 @@
     <div class="presets-grid">
       <button
         v-for="p in STYLE_PRESETS"
-        :key="p.name"
+        :key="p.id"
         class="preset-btn"
         :title="t('presets.' + p.name)"
         :style="getPresetBtnStyle(p.style)"
@@ -14,7 +14,7 @@
       >{{ t('presets.' + p.name) }}</button>
     </div>
 
-    <template v-if="modelValue">
+    <template v-if="!presetOnly && modelValue">
       <!-- 边框 -->
       <div class="section-title" style="margin-top:16px">{{ t('styleEditor.borderSection') }}</div>
 
@@ -104,7 +104,7 @@
       </template>
     </template>
 
-    <div v-else class="no-selection">{{ t('sidebar.noSelectionHint') }}</div>
+    <div v-if="!presetOnly && !modelValue" class="no-selection">{{ t('sidebar.noSelectionHint') }}</div>
   </div>
 </template>
 
@@ -114,7 +114,12 @@ import { STYLE_PRESETS } from '../constants/stylePresets'
 import { hexToRgba } from '../utils/color'
 import { t } from '../composables/useI18n'
 
-const props = defineProps<{ modelValue: BoxStyle | null }>()
+const props = defineProps<{
+  modelValue: BoxStyle | null
+  /** 仅显示预设，不显示细项编辑 */
+  presetOnly?: boolean
+}>()
+
 const emit = defineEmits<{
   'update:modelValue': [style: BoxStyle]
 }>()
@@ -144,7 +149,7 @@ function getPresetBtnStyle(style: BoxStyle) {
 </script>
 
 <style scoped>
-.style-editor { padding: 12px; }
+.style-editor { padding: 0; }
 .presets-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -159,6 +164,6 @@ function getPresetBtnStyle(style: BoxStyle) {
   transition: filter 0.15s;
 }
 .preset-btn:hover { filter: brightness(1.3); }
-.hex-label { font-size: 12px; color: #8b949e; font-family: monospace; }
-.no-selection { color: #8b949e; font-size: 13px; text-align: center; padding: 24px 0; }
+.hex-label { font-size: 12px; color: var(--text-muted); font-family: monospace; }
+.no-selection { color: var(--text-muted); font-size: 13px; text-align: center; padding: 24px 0; }
 </style>

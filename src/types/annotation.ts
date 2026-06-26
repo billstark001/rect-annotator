@@ -15,6 +15,23 @@ export interface BoxStyle {
   outlineOffset: number
 }
 
+export interface LabelStyle {
+  color: string
+  fontSize: number
+  fontWeight: string
+  fontFamily: string
+  lineHeight: number
+  paddingX: number
+  paddingY: number
+  borderRadius: string
+  backgroundColor: string
+  backgroundOpacity: number
+  borderColor: string
+  borderWidth: number
+  borderStyle: BorderStyle | 'none'
+  whiteSpace: 'nowrap' | 'normal'
+}
+
 /** 坐标系：相对于图片自然尺寸的归一化坐标，可为负数或 >1（延伸到图片外） */
 export interface AnnotationBox {
   id: string
@@ -24,6 +41,7 @@ export interface AnnotationBox {
   height: number
   label: string
   style: BoxStyle
+  labelStyle?: LabelStyle
 }
 
 export type AnchorPoint =
