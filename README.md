@@ -58,6 +58,26 @@ Bundles and minifies the standalone `AnnotationViewer` component into `dist-lib/
 pnpm build:lib
 ```
 
+## 📎 嵌入导出的标注
+
+在编辑器中导出项目 JSON 后，可以把导出的文件放进你的 Vue / Slidev 项目，并使用 `AnnotationViewer` 渲染已标注的矩形。导出的 JSON 已包含图片、矩形、全局吸附配置和单个矩形的吸附覆盖配置：
+
+```vue
+<script setup lang="ts">
+import { AnnotationViewer } from './dist-lib/annotation-viewer.es.js'
+import annotation from './annotations/example.json'
+</script>
+
+<template>
+  <AnnotationViewer
+    :image="annotation.imageDataUrl"
+    :boxes="annotation.boxes"
+    :global-attachment="annotation.globalSlotAttachment"
+    :slot-attachments="annotation.slotAttachments"
+  />
+</template>
+```
+
 ### Type Check
 
 ```bash
